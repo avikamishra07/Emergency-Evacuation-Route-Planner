@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emergency Evacuation – BFS vs DFS</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{background:#0a0f0a;color:#c8ffc8;font-family:'Rajdhani',sans-serif;min-height:100vh}
+  header{background:#0d1a0d;border-bottom:2px solid #ff3333;padding:16px 24px;display:flex;align-items:center;gap:12px}
+  header h1{font-size:1.4rem;font-weight:700;color:#ff4444;letter-spacing:2px;text-transform:uppercase}
+  header p{font-size:.8rem;color:#6fbb6f}
+  .container{max-width:980px;margin:0 auto;padding:20px 14px}
+  .card{background:#0d1a0d;border:1px solid #1e3a1e;border-radius:8px;padding:18px;margin-bottom:16px}
+  .card h2{font-size:.95rem;color:#ff4444;text-transform:uppercase;letter-spacing:2px;margin-bottom:12px}
+  label{font-size:.88rem;color:#8dc88d;margin-right:6px}
+  select,input[type=number],input[type=text]{background:#060e06;border:1px solid #2a4a2a;color:#c8ffc8;padding:6px 9px;border-radius:4px;font-family:'Rajdhani',sans-serif;font-size:.92rem}
+  input[type=text]{width:110px}
+  input[type=number]{width:70px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:8px}
+  button{background:#ff3333;color:#fff;border:none;padding:7px 18px;border-radius:4px;font-family:'Rajdhani',sans-serif;font-size:.95rem;font-weight:600;cursor:pointer;letter-spacing:1px;transition:.15s}
+  button:hover{background:#ff5555}
+  button.sec{background:#1a3a1a;color:#6fbb6f;border:1px solid #2a5a2a}
+  button.sec:hover{background:#253a25}
+  button.sm{padding:4px 12px;font-size:.8rem}
+  .adj-textarea{width:100%;background:#060e06;border:1px solid #2a4a2a;color:#c8ffc8;font-family:'Share Tech Mono',monospace;font-size:1.1rem;padding:10px 12px;border-radius:6px;resize:vertical;letter-spacing:4px;line-height:2;outline:none;min-height:80px}
+  .adj-textarea:focus{border-color:#4a9a2a}
+  .adj-hint{font-size:.78rem;color:#4a7a4a;margin-top:8px}
+  .graph-panels{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .graph-panel{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .panel-label{font-size:.82rem;font-weight:700;letter-spacing:2px;padding:4px 14px;border-radius:20px;text-transform:uppercase}
+  .bfs-label{background:#0a1a33;color:#00eeff;border:1px solid #00eeff44}
+  .dfs-label{background:#331a00;color:#ff8800;border:1px solid #ff880044}
+  @media(max-width:620px){.graph-panels{grid-template-columns:1fr}}
+  .log-wrap{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .log{background:#060e06;border:1px solid #1a321a;border-radius:6px;padding:10px;min-height:100px;font-family:'Share Tech Mono',monospace;font-size:.76rem;line-height:1.7}
+  .log h3{color:#ff4444;margin-bottom:4px;font-family:'Rajdhani',sans-serif;font-size:.88rem;letter-spacing:1px}
+  .step{color:#6fbb6f}.path{color:#ffdd44;font-weight:bold}.visit{color:#44aaff}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.8rem;margin-top:10px}
+  .dot{width:12px;height:12px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:middle}
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+  .metric{background:#060e06;border:1px solid #1a3a1a;border-radius:6px;padding:9px;text-align:center}
+  .metric .val{font-size:1.5rem;font-weight:700;color:#ff4444}
+  .metric .lbl{font-size:.72rem;color:#6f9a6f;letter-spacing:1px}
+  .err{color:#ff6644;font-size:.82rem;margin-top:4px}
+  .room-inputs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+  .room-inp-row{display:flex;align-items:center;gap:6px}
+  .room-inp-row label{white-space:nowrap;font-size:.8rem;color:#6fbb6f}
+  @media(max-width:580px){.log-wrap,.metrics{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div style="font-size:1.8rem">🚨</div>
+  <div>
+    <h1>Emergency Evacuation Route Planner</h1>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- STEP 1 -->
+  <div class="card">
+    <h2>🏢Define Rooms</h2>
+    <div class="row">
+      <label>Number of Rooms (2–10):</label>
+      <input type="number" id="numRooms" value="5" min="2" max="10">
+      <button class="sec" onclick="buildRoomInputs()">Set Rooms</button>
+    </div>
+    <div class="room-inputs" id="roomInputs"></div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="card">
+    <h2>🔗 Adjacency Matrix</h2>
+    <textarea class="adj-textarea" id="adjInput"></textarea>
+    <div id="matrixErr" class="err" style="margin-top:8px"></div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="card">
+    <h2>⚙️Run Algorithm</h2>
+    <div class="row">
+      <label>Start Room:</label><select id="src"></select>
+      <label>Exit Room:</label><select id="tgt"></select>
+      <label>Method:</label>
+      <select id="method">
+        <option value="both">BFS + DFS</option>
+        <option value="bfs">BFS Only</option>
+        <option value="dfs">DFS Only</option>
+      </select>
+      <button onclick="run()">▶ Find Route</button>
+      <button class="sec" onclick="resetViz()">↺ Clear</button>
+    </div>
+  </div>
+
+  <!-- Graph -->
+  <div class="card">
+    <h2>🗺️ Building Floor Plan</h2>
+    <div class="graph-panels">
+      <div class="graph-panel">
+        <div class="panel-label bfs-label">⬤ BFS — Breadth First</div>
+        <canvas id="cvsBFS" width="440" height="300"></canvas>
+        <div class="legend">
+          <span><span class="dot" style="background:#ff4444"></span>Start</span>
+          <span><span class="dot" style="background:#ffdd00"></span>Exit</span>
+          <span><span class="dot" style="background:#4488ff"></span>Visited</span>
+          <span><span class="dot" style="background:#00eeff"></span>BFS Path</span>
+        </div>
+      </div>
+      <div class="graph-panel">
+        <div class="panel-label dfs-label">⬤ DFS — Depth First</div>
+        <canvas id="cvsDFS" width="440" height="300"></canvas>
+        <div class="legend">
+          <span><span class="dot" style="background:#ff4444"></span>Start</span>
+          <span><span class="dot" style="background:#ffdd00"></span>Exit</span>
+          <span><span class="dot" style="background:#ff88ff"></span>Visited</span>
+          <span><span class="dot" style="background:#ff8800"></span>DFS Path</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logs -->
+  <div class="card">
+    <h2>📊 Traversal Log</h2>
+    <div class="log-wrap">
+      <div class="log" id="bfslog"><h3>BFS Log</h3></div>
+      <div class="log" id="dfslog"><h3>DFS Log</h3></div>
+    </div>
+  </div>
+
+  <!-- Metrics -->
+  <div class="card">
+    <h2>📈 Metrics</h2>
+    <div class="metrics">
+      <div class="metric"><div class="val" id="bfsN">–</div><div class="lbl">BFS Nodes Visited</div></div>
+      <div class="metric"><div class="val" id="dfsN">–</div><div class="lbl">DFS Nodes Visited</div></div>
+      <div class="metric"><div class="val" id="bfsL">–</div><div class="lbl">BFS Path Length</div></div>
+      <div class="metric"><div class="val" id="dfsL">–</div><div class="lbl">DFS Path Length</div></div>
+    </div>
+  </div>
+
+  <!-- Conclusion -->
+  <div class="card">
+    <h2>📝 Conclusion</h2>
+    <p id="conclude" style="color:#8dc88d;line-height:1.7;font-size:.93rem">Run the algorithm to see analysis.</p>
+  </div>
+
+</div>
+
+<script>
+let ROOMS = [], EDGES = [], adj = [];
+
+window.onload = () => { buildRoomInputs(); };
+
+// Build room name inputs
+function buildRoomInputs() {
+  const n = Math.min(10, Math.max(2, +document.getElementById('numRooms').value));
+  document.getElementById('numRooms').value = n;
+  const wrap = document.getElementById('roomInputs');
+  wrap.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const div = document.createElement('div');
+    div.className = 'room-inp-row';
+    div.innerHTML = `<label>R${i}:</label><input type="text" id="rname${i}" value="Room${i}" placeholder="Name">`;
+    wrap.appendChild(div);
+  }
+  const btn = document.createElement('button');
+  btn.className = 'sec sm'; btn.textContent = '✔ Apply Rooms';
+  btn.style.marginTop = '6px'; btn.onclick = applyRooms;
+  wrap.appendChild(btn);
+  applyRooms();
+}
+
+// Apply room names and rebuild everything
+function applyRooms() {
+  const n = +document.getElementById('numRooms').value;
+  ROOMS = [];
+  for (let i = 0; i < n; i++) {
+    const el = document.getElementById(`rname${i}`);
+    ROOMS.push({ id: i, name: el ? (el.value.trim() || `Room${i}`) : `Room${i}` });
+  }
+  EDGES = []; adj = Array.from({length: n}, () => new Array(n).fill(false));
+
+  ['src','tgt'].forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = '';
+    ROOMS.forEach(r => {
+      const o = document.createElement('option');
+      o.value = r.id; o.text = `${r.id}: ${r.name}`;
+      sel.appendChild(o);
+    });
+  });
+  document.getElementById('tgt').value = n - 1;
+  document.getElementById('adjInput').value = '';
+  document.getElementById('matrixErr').textContent = '';
+  positionNodesForCanvas(cvsBFS);
+  draw();
+}
+
+// Parse the typed adjacency matrix
+function parseMatrix() {
+  const n = ROOMS.length;
+  const raw = document.getElementById('adjInput').value;
+  const err = document.getElementById('matrixErr');
+  const lines = raw.split('\n').map(l => l.replace(/\s/g, '')).filter(l => l.length > 0);
+
+  if (lines.length === 0) {
+    adj = Array.from({length: n}, () => new Array(n).fill(false));
+    EDGES = []; draw(); err.textContent = ''; return;
+  }
+  if (lines.length !== n) {
+    err.textContent = `⚠ Expected ${n} rows, got ${lines.length}.`; return;
+  }
+  for (let i = 0; i < n; i++) {
+    if (lines[i].length !== n) {
+      err.textContent = `⚠ Row ${i} has ${lines[i].length} digits, expected ${n}.`; return;
+    }
+    if (!/^[01]+$/.test(lines[i])) {
+      err.textContent = `⚠ Row ${i} contains characters other than 0 and 1.`; return;
+    }
+  }
+
+  // Build adj matrix
+  adj = Array.from({length: n}, (_, i) => lines[i].split('').map(c => c === '1'));
+
+  // Check diagonal (self-loops not allowed)
+  for (let i = 0; i < n; i++) {
+    if (adj[i][i]) { err.textContent = `⚠ Diagonal must be 0 (room ${i} cannot connect to itself).`; return; }
+  }
+
+  // Build EDGES from upper triangle
+  EDGES = [];
+  for (let i = 0; i < n; i++)
+    for (let j = i+1; j < n; j++)
+      if (adj[i][j]) EDGES.push([i, j]);
+
+  err.textContent = `✔ ${EDGES.length} corridor(s) loaded.`;
+  err.style.color = '#6fbb6f';
+  draw();
+}
+
+// Build adjacency list for BFS/DFS from adj matrix
+function getAdjList() {
+  const n = ROOMS.length;
+  const list = Array.from({length: n}, () => []);
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++)
+      if (adj[i][j]) list[i].push(j);
+  return list;
+}
+
+// positionNodesForCanvas is defined near draw()
+
+// ── BFS ──────────────────────────────────────────────────────────
+
+
+
+
+// ── Draw ──────────────────────────────────────────────────────────
+const cvsBFS = document.getElementById('cvsBFS');
+const ctxB   = cvsBFS.getContext('2d');
+const cvsDFS = document.getElementById('cvsDFS');
+const ctxD   = cvsDFS.getContext('2d');
+const R = 22;
+
+const COLORS = {
+  bfs: { visited: '#4488ff', path: '#00eeff', pathEdge: '#00eeff' },
+  dfs: { visited: '#ff88ff', path: '#ff8800', pathEdge: '#ff8800' },
+};
+
+function drawGraph(ctx, canvas, visited, pathNodes, scheme) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!ROOMS.length) return;
+
+  const src = +document.getElementById('src').value;
+  const tgt = +document.getElementById('tgt').value;
+
+  // Draw edges
+  EDGES.forEach(([a, b]) => {
+    const onPath = pathNodes.length > 1 &&
+      pathNodes.some((n, i) => i < pathNodes.length - 1 &&
+        ((pathNodes[i] === a && pathNodes[i+1] === b) ||
+         (pathNodes[i] === b && pathNodes[i+1] === a)));
+    ctx.beginPath();
+    ctx.moveTo(ROOMS[a].x, ROOMS[a].y);
+    ctx.lineTo(ROOMS[b].x, ROOMS[b].y);
+    ctx.strokeStyle = onPath ? scheme.pathEdge : '#1e3a1e';
+    ctx.lineWidth   = onPath ? 4 : 1.5;
+    if (onPath) {
+      ctx.shadowColor = scheme.pathEdge;
+      ctx.shadowBlur  = 8;
+    }
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  });
+
+  // Draw nodes
+  ROOMS.forEach(r => {
+    let color = '#1a2e1a';
+    if (r.id === src) color = '#ff4444';
+    else if (r.id === tgt) color = '#ffdd00';
+    else if (pathNodes.includes(r.id)) color = scheme.path;
+    else if (visited.includes(r.id)) color = scheme.visited;
+
+    // Glow for path nodes
+    if (pathNodes.includes(r.id) && r.id !== src && r.id !== tgt) {
+      ctx.shadowColor = scheme.path;
+      ctx.shadowBlur  = 14;
+    }
+
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, R, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#0a0f0a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    const lbl = r.name.length > 7 ? r.name.slice(0, 6) + '…' : r.name;
+    ctx.fillStyle = '#0a0f0a';
+    ctx.font = 'bold 8px Rajdhani,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`R${r.id}`, r.x, r.y - 5);
+    ctx.fillText(lbl, r.x, r.y + 5);
+  });
+}
+
+function draw(bV=[], dV=[], bP=[], dP=[]) {
+  positionNodesForCanvas(cvsBFS);
+  drawGraph(ctxB, cvsBFS, bV, bP, COLORS.bfs);
+  positionNodesForCanvas(cvsDFS);
+  drawGraph(ctxD, cvsDFS, dV, dP, COLORS.dfs);
+}
+
+function positionNodesForCanvas(canvas) {
+  const n = ROOMS.length;
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  const rx = cx - R - 10, ry = cy - R - 10;
+  ROOMS.forEach((r, i) => {
+    const a = (2 * Math.PI * i / n) - Math.PI / 2;
+    r.x = Math.round(cx + rx * Math.cos(a));
+    r.y = Math.round(cy + ry * Math.sin(a));
+  });
+}
+
+// ── Run ──────────────────────────────────────────────────────────
+async function run(){
+
+  parseMatrix();
+
+  if(!ROOMS.length) return;
+  if(!EDGES.length){
+    alert('Toggle at least one corridor in the matrix!');
+    return;
+  }
+
+  const src = +document.getElementById('src').value;
+  const tgt = +document.getElementById('tgt').value;
+
+  const matrix = adj.map(r => r.map(v => v?1:0).join('')).join(',');
+
+  const response = await fetch("http://localhost:9000/run",{
+    method:"POST",
+    headers:{ "Content-Type":"application/json"},
+    body:JSON.stringify({
+        start:src,
+        end:tgt,
+        matrix:matrix
+    })
+  });
+
+  const data = await response.json();
+
+  const bR = data.bfs;
+  const dR = data.dfs;
+
+  const method = document.getElementById('method').value;
+
+const showBFS = method !== 'dfs';
+const showDFS = method !== 'bfs';
+
+draw(
+  showBFS ? bR.order : [],
+  showDFS ? dR.order : [],
+  showBFS ? bR.path  : [],
+  showDFS ? dR.path  : []
+);
+
+  const nm = n => ROOMS[n]?.name || `R${n}`;
+
+  // Logs
+  // Logs
+if(showBFS){
+  document.getElementById('bfslog').innerHTML =
+  `<h3>BFS Log</h3>
+   <span class="visit">Visited: ${bR.order.map(n=>`R${n}(${nm(n)})`).join(' → ')}</span><br>
+   <span class="path">Path: ${bR.path.map(n=>`R${n}(${nm(n)})`).join(' → ')}</span>`;
+}else{
+  document.getElementById('bfslog').innerHTML =
+  `<h3>BFS Log</h3><span style="color:#333">Not selected</span>`;
+}
+
+if(showDFS){
+  document.getElementById('dfslog').innerHTML =
+  `<h3>DFS Log</h3>
+   <span class="visit">Visited: ${dR.order.map(n=>`R${n}(${nm(n)})`).join(' → ')}</span><br>
+   <span class="path">Path: ${dR.path.map(n=>`R${n}(${nm(n)})`).join(' → ')}</span>`;
+}else{
+  document.getElementById('dfslog').innerHTML =
+  `<h3>DFS Log</h3><span style="color:#333">Not selected</span>`;
+}
+
+// Metrics
+document.getElementById('bfsN').textContent = showBFS ? bR.order.length : '–';
+document.getElementById('dfsN').textContent = showDFS ? dR.order.length : '–';
+document.getElementById('bfsL').textContent = showBFS ? bR.path.length : '–';
+document.getElementById('dfsL').textContent = showDFS ? dR.path.length : '–';
+
+// Conclusion
+if(showBFS && showDFS){
+  document.getElementById('conclude').innerHTML =
+  `<b>BFS</b> path length ${bR.path.length}.<br>
+   <b>DFS</b> path length ${dR.path.length}.<br>
+   Use <b>BFS</b> for emergency evacuation.`;
+}else if(showBFS){
+  document.getElementById('conclude').innerHTML =
+  `BFS selected — shortest path length ${bR.path.length}.`;
+}else{
+  document.getElementById('conclude').innerHTML =
+  `DFS selected — path length ${dR.path.length}.`;
+}
+}
+
+function resetViz(){
+  draw();
+  ['bfslog','dfslog'].forEach(id=>{
+    document.getElementById(id).innerHTML=`<h3>${id==='bfslog'?'BFS':'DFS'} Log</h3><span style="color:#333">Run to see output…</span>`;
+  });
+  ['bfsN','dfsN','bfsL','dfsL'].forEach(id=>document.getElementById(id).textContent='–');
+  document.getElementById('conclude').textContent='Run the algorithm to see analysis.';
+}
+</script>
+</body>
+</html>
